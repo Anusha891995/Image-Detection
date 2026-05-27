@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>image Vision Platform</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #eceff1; padding: 20px; }
+        .card { background: white; max-width: 500px; margin: auto; padding: 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        video, img { width: 100%; border-radius: 10px; margin-top: 15px; }
+        .btn-group { margin: 20px 0; display: flex; gap: 10px; justify-content: center; }
+        button { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-primary { background: #6200ee; color: white; }
+        .btn-success { background: #03dac6; color: black; }
+        #results { margin-top: 20px; font-size: 1.4rem; font-weight: bold; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>AI image Detector</h1>
+    <p>Detects Humans, Pets, and Objects</p>
+
+    <video id="webcam" autoplay playsinline></video>
+    <img id="preview" style="display:none;">
+
+    <div class="btn-group">
+        <button class="btn-primary" onclick="setupWebcam()">Start Cam</button>
+        <button class="btn-primary" onclick="document.getElementById('fileInput').click()">Upload</button>
+        <input type="file" id="fileInput" hidden onchange="loadFile(event)">
+        <button class="btn-success" onclick="analyze()">Detect Now</button>
+    </div>
+
+    <div id="results">System Ready</div>
+    <canvas id="hiddenCanvas" style="display:none;"></canvas>
+</div>
+
+<script>
+    const video = document.getElementById('webcam');
+    const preview = document.getElementById('preview');
+    const resultsDiv = document.getElementById('results');
+    const canvas = document.getElementById('hiddenCanvas');
+
+    async function setupWebcam() {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        video.srcObject = stream;
+        video.style.display = "block";
+        preview.style.display = "none";
+    }
+
+    function loadFile(event) {
+        const reader = new FileReader();
+        reader.onload = () => {
+            preview.src = reader.result;
+            preview.style.display = "block";
+            video.style.display = "none";
+        };
+        reader.readAsDataURL(event.target.files[0]);
+    }
+
+    async function analyze() {
+        resultsDiv.innerText = "Processing...";
+        
+        let imageSource;
+        if (video.style.display !== "none") {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            imageSource = canvas.toDataURL('image/jpeg');
+        } else {
+            imageSource = preview.src;
+        }
+
+        const res = await fetch('/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: imageSource })
+        });
+
+        const data = await res.json();
+        
+        // Create text for UI
+        const labels = data.map(d => d.label).join(", ");
+        resultsDiv.innerHTML = `Detected: <span style="color:#6200ee">${labels}</span>`;
+
+        // Voice output
+        const speech = new SpeechSynthesisUtterance("I can see " + labels);
+        window.speechSynthesis.speak(speech);
+    }
+</script>
+</body>
+</html>
